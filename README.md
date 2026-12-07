@@ -1,4 +1,4 @@
-# relock
+# relock.sh
 
 `relock` regenerates a Python project's lock file, `uv.lock` or `poetry.lock`.
 By default it locks inside a Linux container, so dependencies resolve on the
