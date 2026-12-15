@@ -193,8 +193,7 @@ docker_args=(
 )
 
 # The certificates and the netrc reach the container on stdin, as a tar of $work.
-# A bind mount needs the path on the machine that runs the container engine. A VM
-# (colima, Lima, Rancher Desktop) or a remote engine may not see this temp folder.
+# A bind mount of $work fails on colima: its VM shares only the home folder.
 echo "Locking $where with $spec in $image (linux/amd64)"
 COPYFILE_DISABLE=1 tar -C "$work" -cf - . |
   docker run "${docker_args[@]}" "$image" sh -c '
