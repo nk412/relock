@@ -95,6 +95,12 @@ proxy, this changes nothing. Use `--no-host-certs` to turn it off.
 
 ## Limits
 
+- The container mounts the git repo, so your container engine must be able to
+  see the repo folder. Docker Desktop and OrbStack share your home folder and
+  more by default. colima, Lima and Rancher Desktop share only your home folder.
+  `relock` stops with an error if the container can't see the project. The
+  certificates and the netrc go to the container on stdin, so they need no
+  shared folder.
 - The Linux lock runs on `linux/amd64` only. On Apple silicon it runs under
   emulation, which is slower.
 - The container is a plain `python:X.Y-slim` image, not your Dockerfile's base
