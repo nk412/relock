@@ -95,6 +95,9 @@ proxy, this changes nothing. Use `--no-host-certs` to turn it off.
 
 ## Limits
 
+- The container mounts the git repo, so your container engine must share the
+  repo folder. Some engines, such as colima, share only your home folder by
+  default. `relock` stops with an error if the container can't see the project.
 - The Linux lock runs on `linux/amd64` only. On Apple silicon it runs under
   emulation, which is slower.
 - The container is a plain `python:X.Y-slim` image, not your Dockerfile's base

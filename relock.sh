@@ -183,7 +183,7 @@ command -v docker >/dev/null || die "docker is not installed."
 mount_root=${repo_root:-$lock_dir}
 image=python:$python_version-slim
 docker_args=(
-  --rm --init
+  --rm --init --interactive
   --platform linux/amd64
   --user "$(id -u):$(id -g)"
   -e HOME=/tmp
@@ -191,24 +191,31 @@ docker_args=(
   -v "$mount_root:/work"
   -w "/work${project_dir#"$mount_root"}"
 )
-if [ -s "$work/certs.pem" ]; then
-  docker_args+=(-v "$work/certs.pem:/host-certs.pem:ro")
-fi
-if [ -s "$work/netrc" ]; then
-  docker_args+=(-v "$work/netrc:/tmp/netrc:ro" -e NETRC=/tmp/netrc)
-fi
 
+# The certificates and the netrc reach the container on stdin, as a tar of $work.
+# A bind mount needs the path on the machine that runs the container engine, and
+# that machine may not share this folder (a VM such as colima, or a remote engine).
 echo "Locking $where with $spec in $image (linux/amd64)"
-docker run "${docker_args[@]}" "$image" sh -c '
+COPYFILE_DISABLE=1 tar -C "$work" -cf - . |
+  docker run "${docker_args[@]}" "$image" sh -c '
   set -e
-  if [ -r /host-certs.pem ]; then
-    cat /etc/ssl/certs/ca-certificates.crt /host-certs.pem >/tmp/ca-bundle.pem
+  mkdir -p /tmp/relock-in
+  tar -xf - -C /tmp/relock-in --warning=no-unknown-keyword
+  if [ ! -e pyproject.toml ]; then
+    echo "relock: the container cannot see $3. Share that folder with your container engine." >&2
+    exit 1
+  fi
+  if [ -s /tmp/relock-in/certs.pem ]; then
+    cat /etc/ssl/certs/ca-certificates.crt /tmp/relock-in/certs.pem >/tmp/ca-bundle.pem
     export SSL_CERT_FILE=/tmp/ca-bundle.pem REQUESTS_CA_BUNDLE=/tmp/ca-bundle.pem
     export PIP_CERT=/tmp/ca-bundle.pem UV_NATIVE_TLS=true
   fi
+  if [ -s /tmp/relock-in/netrc ]; then
+    export NETRC=/tmp/relock-in/netrc
+  fi
   tool=$1
   spec=$2
-  shift 2
+  shift 3
   pip install --quiet --user --no-warn-script-location --disable-pip-version-check "$spec"
   exec "/tmp/.local/bin/$tool" lock "$@"
-' sh "$tool" "$spec" ${lock_args[@]+"${lock_args[@]}"}
+' sh "$tool" "$spec" "$project_dir" ${lock_args[@]+"${lock_args[@]}"}
